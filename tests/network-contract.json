@@ -1,12 +1,12 @@
 {
   "schemaVersion": 2,
-  "application": "WuwaTappo-cn 1.0.5",
+  "application": "WuwaTappo-cn 1.0.6",
   "region": "CN",
   "source": {
-    "main": "index-BelNnexT.js",
-    "room": "index-BGIVWra7.js",
-    "login": "useLogin-Czal3z48.js",
-    "loginView": "login-D7Mrat3T.js"
+    "main": "index-xsA2MGQ8.js",
+    "room": "index-BIjyJvO4.js",
+    "login": "useLogin-C3_W3LAq.js",
+    "loginView": "login-BrmTnfVB.js"
   },
   "http": {
     "baseUrl": "https://api-mc-wuwatappo.kurogames-global.com",
@@ -34,6 +34,7 @@
       {"method": "PUT", "path": "/api/frontend/user/me/appearance", "parameters": ["character_asset_id", "accessory_asset_id", "emote_asset_ids"]},
       {"method": "GET", "path": "/api/frontend/presets", "parameters": []},
       {"method": "POST", "path": "/api/frontend/presets", "parameters": ["character_asset_id", "accessory_asset_id", "emote_asset_ids"]},
+      {"method": "PUT", "path": "/api/frontend/presets", "parameters": ["preset_id", "character_asset_id", "accessory_asset_id", "emote_asset_ids"]},
       {"method": "DELETE", "path": "/api/frontend/presets", "parameters": ["preset_id"]},
       {"method": "POST", "path": "/api/frontend/bags/list", "parameters": []},
       {"method": "POST", "path": "/api/frontend/assets/synthesis", "parameters": ["asset_ids"]},
@@ -81,7 +82,7 @@
     "secureLocalStorageKeys": ["__KrSDK_USER_TOKEN__", "__KrSDK_USER_INFO__", "overseas-pending-role-select"],
     "pendingRoleStorageKey": "overseas-pending-role-select",
     "pendingRoleStorageContainsSdkToken": true,
-    "tokenCookieDays": 7,
+    "tokenLifetime": {"loginExpiryField": "expire_time", "renewalExpiryField": "expire_at_ms", "renewalThresholdMs": 172800000, "pollIntervalMs": 3600000},
     "multiwindowStorageMustBeShared": true
   },
   "socket": {

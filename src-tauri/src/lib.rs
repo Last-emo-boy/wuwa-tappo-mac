@@ -45,7 +45,7 @@ fn startup_status(app: &tauri::AppHandle) -> Value {
     let message=error.unwrap_or_else(||match (loading,mode) {
         (true,Some(startup::SessionMode::Keychain))=>"正在读取登录信息…\n请在 macOS 的钥匙串提示中自行处理授权。".into(),
         (true,_)=>"正在启动，仅本次会话保存登录信息…".into(),
-        _=>"仅本次会话：登录信息只保存在内存，退出后清除。\n记住登录：使用 macOS 钥匙串，需要系统授权。".into(),
+        _=>"记住登录：通过 macOS 钥匙串保存登录信息，下次打开可恢复未过期的会话。\n仅本次会话：关闭应用后不会恢复本次登录。".into(),
     });
     serde_json::json!({"loading":loading,"message":message,"mode":mode})
 }
@@ -323,7 +323,7 @@ pub fn run() {
             let explicit_memory = std::env::args().any(|arg| arg == "--session-only");
             let choose = std::env::args().any(|arg| arg == "--choose-session");
             if explicit_memory {
-                begin_session(handle, startup::SessionMode::Memory, true)?;
+                begin_session(handle, startup::SessionMode::Memory, false)?;
             } else if !choose {
                 match startup::load_mode(&app.path().app_config_dir()?.join("session-mode.json")) {
                     Ok(Some(mode)) => begin_session(handle, mode, false)?,

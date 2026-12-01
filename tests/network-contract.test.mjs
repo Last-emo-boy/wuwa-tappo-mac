@@ -44,7 +44,7 @@ test('OAuth callback transport rejects URL-bearing wake payloads, wrong events a
   assert.throws(() => verifyGlobalCallbackBridge(privateCallback, { prepared: true }), /native get_current command/);
 });
 
-test('the prepared login uses the 1.0.5 player query request and displays server error codes', async () => {
+test('the prepared login uses the official player query request and displays server error codes', async () => {
   const directory = path.join(root, profile.preparedDir, 'assets');
   const main = await readFile(path.join(directory, contract.source.main), 'utf8');
   await verifySourceContract(directory, { prepared: true });
@@ -79,7 +79,7 @@ test('selected regional network contract matches the locked official frontend', 
   assert.equal(contract.updater.indexPath, `/app/json-host/${profile.updaterHostFile}`);
   const result = await verifySourceContract();
   assert.equal(result.region, profile.region);
-  assert.equal(result.businessEndpoints, 24);
+  assert.equal(result.businessEndpoints, 25);
   assert.equal(result.browserOAuthRequired, profile.region === 'GLOBAL');
   assert.equal(result.tauriHttpPluginUsed, false);
 });
@@ -128,7 +128,9 @@ test('official Socket.IO handshake uses the room or a valid current user ID and 
   const userIdProvider = owner.body.find(node => node.type === 'FunctionDeclaration' && node.id.name === provider.callee.name);
   assert.ok(userIdProvider, 'User ID must come from the current room state scope');
   const store = { userInfo: { id: 123 } };
-  const env = vm.createContext({ A: store });
+  const state = userIdProvider.body.body[0].declarations[0].init.expression.object;
+  assert.equal(state.property.name, 'userInfo');
+  const env = vm.createContext({ [state.object.name]: store });
   vm.runInContext(source.slice(userIdProvider.start, userIdProvider.end) + source.slice(builder.start, builder.end), env);
   const query = (...args) => JSON.parse(JSON.stringify(env[builder.id.name](...args)));
   assert.deepEqual(query('synthetic-token', ''), { token: 'synthetic-token', rm: '123' });
