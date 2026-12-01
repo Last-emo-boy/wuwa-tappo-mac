@@ -29,6 +29,14 @@ pub fn save_mode(path: &Path, mode: SessionMode) -> Result<(), String> {
     fs::rename(&temporary, path).map_err(|error| error.to_string())
 }
 
+pub fn clear_mode(path: &Path) -> Result<(), String> {
+    match fs::remove_file(path) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(format!("无法重置登录信息保存方式：{error}")),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -57,6 +65,9 @@ mod tests {
         assert_eq!(load_mode(&path).unwrap(), Some(SessionMode::Keychain));
         fs::write(&path, b"broken").unwrap();
         assert!(load_mode(&path).is_err());
+        clear_mode(&path).unwrap();
+        assert_eq!(load_mode(&path).unwrap(), None);
+        clear_mode(&path).unwrap();
         fs::remove_dir_all(root).unwrap();
     }
 }
