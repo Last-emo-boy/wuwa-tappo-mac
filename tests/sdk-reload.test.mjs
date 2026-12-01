@@ -30,9 +30,9 @@ function setup({ loaded = true, root = { childNodes: [], firstChild: null } } = 
   const context = vm.createContext({
     document, console, performance,
     window: { setTimeout() { return 1; }, clearTimeout() {} },
-    y: null, _: null, D: null, K: 0, s: 'ready', W: null, q: -1, oe: 8000,
-    E: () => loaded, Q: () => actions.push('existing-sdk-initialized'),
-    Ze: () => oldScript.src, l() {}, o() {},
+    y: null, _: null, D: null, K: 0, s: 'ready', Q: null, B: -1, ae: 8000,
+    E: () => loaded, X: () => actions.push('existing-sdk-initialized'),
+    nn: () => oldScript.src, l() {}, o() {},
   });
   vm.runInContext(loader, context);
   return { actions, outer, appended, document, context, reload: force => context[declaration.id.name](force) };
