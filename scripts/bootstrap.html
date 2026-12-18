@@ -7,16 +7,16 @@
   :root{font-family:-apple-system,BlinkMacSystemFont,sans-serif;color-scheme:light dark}
   body{margin:0;padding:36px;background:Canvas;color:CanvasText}
   h1{margin:0 0 12px;font-size:22px;font-weight:650}
-  p{font-size:14px;line-height:1.6;color:GrayText;white-space:pre-wrap}
+  p{font-size:14px;line-height:1.6;color:CanvasText;opacity:.78;white-space:pre-wrap}
   footer{display:flex;justify-content:flex-end;gap:10px;margin-top:24px}
   button{font:inherit;padding:7px 18px;border-radius:7px;border:1px solid GrayText;background:ButtonFace;color:ButtonText;cursor:pointer}
   button:disabled{opacity:.5;cursor:default}
-  #memory{background:AccentColor;color:AccentColorText;border-color:AccentColor}
+  #keychain{background:AccentColor;color:AccentColorText;border-color:AccentColor}
 </style>
 <h1>Wuwa Tappo · 国服</h1>
-<p id="status">仅本次会话：登录信息只保存在内存，退出后清除。
-记住登录：使用 macOS 钥匙串，需要系统授权。</p>
-<footer><button id="quit">退出</button><button id="keychain">记住登录</button><button id="memory">仅本次会话</button></footer>
+<p id="status">记住登录：通过 macOS 钥匙串保存登录信息，下次打开可恢复未过期的会话。
+仅本次会话：关闭应用后不会恢复本次登录。</p>
+<footer><button id="quit">退出</button><button id="memory">仅本次会话</button><button id="keychain">记住登录</button></footer>
 <script>
   const api=window.__TAURI__;
   const status=document.getElementById('status'),memory=document.getElementById('memory'),keychain=document.getElementById('keychain');

@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
+import path from 'node:path';
+import { parse } from 'acorn';
+import { contract } from '../scripts/network-smoke.mjs';
+import { profile, root } from './frontend-context.mjs';
 
 const script = await readFile(new URL('../scripts/mac-session.js', import.meta.url), 'utf8');
 const copy = (value) => JSON.parse(JSON.stringify(value));
@@ -98,7 +102,7 @@ function webview(native, pathname = '/index.html') {
     StorageEvent: class { constructor(type, detail) { this.type = type; Object.assign(this, detail); } },
   });
   vm.runInContext(script.replace('__WUWATAPPO_SESSION_SNAPSHOT__', JSON.stringify(native.snapshot())), context);
-  return { window, document, storage, events, elements, location, flush: () => window.__WUWATAPPO_SESSION__.flush() };
+  return { window, document, storage, events, elements, location, context, flush: () => window.__WUWATAPPO_SESSION__.flush() };
 }
 
 test('cookie setter immediately serves the original frontend while writes commit securely', async () => {
@@ -213,6 +217,85 @@ test('new windows receive the committed snapshot and a fresh app session can res
   assert.equal(reopened.document.cookie, 'kuro_infoToken=synthetic-restored');
   assert.equal(reopened.window.localStorage.getItem('overseas-pending-role-select'), '{"loginInfo":{"accessToken":"synthetic"}}');
   await reopened.flush();
+});
+
+async function officialTokenFlow(view, refreshToken) {
+  const source = await readFile(path.join(root, profile.preparedDir, 'assets', contract.source.main), 'utf8');
+  const nodes = parse(source, { sourceType: 'module', ecmaVersion: 'latest' }).body;
+  const bindings = [
+    'getCookie', 'setCookie', 'TOKEN_RENEW_THRESHOLD_MS', 'TOKEN_RENEW_POLL_INTERVAL_MS',
+    'parseTokenExpireMs', 'getTokenRemainingMs', 'shouldRenewToken',
+    'applyAuthTokens', 'clearAuthTokens', 'renewTokenIfNeeded',
+  ];
+  const definitions = bindings.map(name => {
+    const node = nodes.find(node => node.type === 'FunctionDeclaration' && node.id.name === name)
+      ?? nodes.flatMap(node => node.declarations ?? []).find(node => node.id.name === name);
+    assert.ok(node, 'Expected the official token binding: ' + name);
+    return (node.type === 'VariableDeclarator' ? 'const ' : '') + source.slice(node.start, node.end) + ';';
+  });
+  Object.assign(view.context, {
+    refreshToken,
+    unwrapApiData: response => response,
+    parseApiErrorCode: error => error.code,
+  });
+  return vm.runInContext(definitions.join('\n') + `
+    let renewInFlight = null;
+    ({ getCookie, applyAuthTokens, clearAuthTokens, renewTokenIfNeeded,
+       threshold: TOKEN_RENEW_THRESHOLD_MS, pollInterval: TOKEN_RENEW_POLL_INTERVAL_MS })
+  `, view.context);
+}
+
+test('official 1.0.6 login and renewal keep the server expiry across Keychain restores', async () => {
+  const base = Math.floor(Date.now() / 1000) * 1000;
+  const signedInUntil = base + 60 * 60 * 1000;
+  const renewedUntil = base + 4 * 24 * 60 * 60 * 1000;
+  const fields = contract.auth.tokenLifetime;
+  const native = nativeBackend();
+  const first = webview(native);
+  const login = await officialTokenFlow(first, () => assert.fail('Renewal is not part of setting the initial token'));
+  assert.equal(login.threshold, fields.renewalThresholdMs);
+  assert.equal(login.pollInterval, fields.pollIntervalMs);
+  login.applyAuthTokens({ token: 'synthetic-business-session', [fields.loginExpiryField]: signedInUntil / 1000 });
+  await first.flush();
+  assert.deepEqual(native.snapshot().cookies.map(cookie => cookie.expiresAt), [signedInUntil, signedInUntil]);
+
+  const secondNative = nativeBackend(native.snapshot());
+  const reopened = webview(secondNative);
+  assert.equal(reopened.storage.getItem('kuro_infoToken'), null);
+  let renewals = 0;
+  const auth = await officialTokenFlow(reopened, async () => {
+    renewals += 1;
+    return { [fields.renewalExpiryField]: renewedUntil };
+  });
+  assert.equal(auth.getCookie('infoToken'), 'synthetic-business-session');
+  assert.equal(await auth.renewTokenIfNeeded(), true);
+  await reopened.flush();
+  assert.equal(await auth.renewTokenIfNeeded(), false);
+  assert.equal(renewals, 1);
+
+  const afterRenewal = webview(nativeBackend(secondNative.snapshot()));
+  assert.match(afterRenewal.document.cookie, /kuro_infoToken=synthetic-business-session/);
+  assert.match(afterRenewal.document.cookie, new RegExp('kuro_lastLoginTime=' + renewedUntil));
+  assert.deepEqual(secondNative.snapshot().cookies.map(cookie => cookie.expiresAt), [renewedUntil, renewedUntil]);
+});
+
+test('official logout deletes the stored business session even if renewal is in flight', async () => {
+  const expiration = Math.floor(Date.now() / 1000) * 1000 + 60_000;
+  const fields = contract.auth.tokenLifetime;
+  const native = nativeBackend();
+  const view = webview(native);
+  let finish;
+  const auth = await officialTokenFlow(view, () => new Promise(resolve => { finish = resolve; }));
+  auth.applyAuthTokens({ token: 'synthetic-logout', [fields.loginExpiryField]: expiration });
+  await view.flush();
+  const inFlight = auth.renewTokenIfNeeded(true);
+  auth.clearAuthTokens();
+  await view.flush();
+  finish({ [fields.renewalExpiryField]: expiration + 60_000 });
+  assert.equal(await inFlight, false);
+  await view.flush();
+  assert.deepEqual(native.snapshot().cookies, []);
+  assert.equal(webview(nativeBackend(native.snapshot())).document.cookie, '');
 });
 
 test('a failed native subscription must reconnect before retry reports success', async () => {

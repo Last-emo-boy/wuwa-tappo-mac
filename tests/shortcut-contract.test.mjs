@@ -65,25 +65,25 @@ test('official shortcut bindings retain VK values while macOS displays Option an
 });
 
 test('official settings save the complete shortcut map and retain actionable native errors', async () => {
-  const save = declaration(settings.source, 'z', node => settings.source.slice(node.start, node.end).includes('set_app_shortcuts'));
+  const save = declaration(settings.source, 'V', node => settings.source.slice(node.start, node.end).includes('set_app_shortcuts'));
   for (const error of [null, 'duplicate', 'occupied', 'unavailable']) {
     const events = [], warnings = [], calls = [];
     const old = { ...contract.runtimeConstants.appShortcuts, alwaysOnTop: { modifiers: 8, key: 71 } };
     const env = vm.createContext({
-      A: { value: false }, N: { value: 'recording' }, t: { action: 'togglePet' },
-      dn: operation => operation(), Is: async () => structuredClone(old),
-      Cs: async (command, payload) => { calls.push({ command, payload: structuredClone(payload) }); if (error) throw error; },
-      D: (type, payload) => events.push({ type, payload: structuredClone(payload) }),
-      v: key => key, $e: key => warnings.push(key),
+      A: { value: false }, $: { value: 'recording' }, t: { action: 'togglePet' },
+      wn: operation => operation(), Rs: async () => structuredClone(old),
+      Ts: async (command, payload) => { calls.push({ command, payload: structuredClone(payload) }); if (error) throw error; },
+      B: (type, payload) => events.push({ type, payload: structuredClone(payload) }),
+      c: key => key, Pe: key => warnings.push(key),
     });
     vm.runInContext(save, env);
-    await env.z({ modifiers: 8, key: 75 });
+    await env.V({ modifiers: 8, key: 75 });
     assert.equal(env.A.value, false);
     assert.deepEqual(calls, [{ command: 'set_app_shortcuts', payload: { config: { ...old, togglePet: { modifiers: 8, key: 75 } } } }]);
     if (error) {
       assert.deepEqual(events, []);
       assert.deepEqual(warnings, [`setting_shortcut_${error}`]);
-      assert.equal(env.N.value, '');
+      assert.equal(env.$.value, '');
     } else {
       assert.deepEqual(events, [{ type: 'change', payload: calls[0].payload.config }]);
       assert.deepEqual(warnings, []);
@@ -92,20 +92,20 @@ test('official settings save the complete shortcut map and retain actionable nat
 });
 
 test('official shortcut capture does not reactivate a blurred field after a delayed native reply', async () => {
-  const focus = declaration(settings.source, 'I', node => settings.source.slice(node.start, node.end).includes('ts(!0)'));
-  const blur = declaration(settings.source, 'x', node => settings.source.slice(node.start, node.end).includes('ts(!1)'));
+  const focus = declaration(settings.source, 'C', node => settings.source.slice(node.start, node.end).includes('os(!0)'));
+  const blur = declaration(settings.source, 'M', node => settings.source.slice(node.start, node.end).includes('os(!1)'));
   let finish;
   const calls = [];
   const env = vm.createContext({
-    k: 0, R: { value: false }, m: { value: false }, N: { value: '' }, T: null,
-    ts: active => { calls.push(active); return active ? new Promise(resolve => { finish = resolve; }) : Promise.resolve(); },
-    $e: () => assert.fail('Unexpected capture error'), v: key => key, d: { value: { blur() {} } },
+    T: 0, R: { value: false }, m: { value: false }, $: { value: '' }, O: null,
+    os: active => { calls.push(active); return active ? new Promise(resolve => { finish = resolve; }) : Promise.resolve(); },
+    Pe: () => assert.fail('Unexpected capture error'), c: key => key, d: { value: { blur() {} } },
   });
   vm.runInContext(focus + blur, env);
-  const pending = env.I();
+  const pending = env.C();
   assert.equal(env.R.value, true);
   assert.equal(env.m.value, false);
-  env.x();
+  env.M();
   finish();
   await pending;
   assert.deepEqual(calls, [true, false]);
@@ -114,22 +114,22 @@ test('official shortcut capture does not reactivate a blurred field after a dela
 });
 
 test('official app-shortcut consumer dispatches exactly one enabled action and honors the lock', () => {
-  const handler = declaration(view.source, '$h', node => view.source.slice(node.start, node.end).includes('disablePointerMonitoring'));
+  const handler = declaration(view.source, 'Sm', node => view.source.slice(node.start, node.end).includes('disablePointerMonitoring'));
   const actions = ['togglePet', 'gameMode', 'switchScreen', 'alwaysOnTop', 'autoGameModeOnFullscreen', 'disablePointerMonitoring'];
   for (const locked of [false, true]) for (const enabled of [false, true]) {
     const effects = [], settings = {}, pointer = {value: false};
     const env = vm.createContext({
-      Te: () => locked, Ky: () => enabled, zy: () => enabled,
-      xc: () => effects.push('togglePet'), om: () => effects.push('gameMode'),
-      [profile.id === 'cn' ? 'gg' : 'yg']: () => enabled,
-      [profile.id === 'cn' ? 'yg' : 'wg']: () => effects.push('switchScreen'),
-      jh: () => effects.push('alwaysOnTop'),
-      Hn: update => Object.assign(settings, update), vt: () => settings, Oe: pointer, Kr: false,
-      [profile.id === 'cn' ? 'mv' : 'vv']: () => effects.push('autoGameModeOnFullscreen'),
-      [profile.id === 'cn' ? 'vv' : 'gv']: () => effects.push('disablePointerMonitoring'),
+      Le: () => locked, bw: () => enabled, kw: () => enabled,
+      au: () => effects.push('togglePet'), Em: () => effects.push('gameMode'),
+      [profile.id === 'cn' ? 'Kg' : 'Xg']: () => enabled,
+      [profile.id === 'cn' ? 'Xg' : 'zg']: () => effects.push('switchScreen'),
+      Cm: () => effects.push('alwaysOnTop'),
+      Vn: update => Object.assign(settings, update), ht: () => settings, Je: pointer, ra: false,
+      [profile.id === 'cn' ? 'Wv' : 'Yv']: () => effects.push('autoGameModeOnFullscreen'),
+      [profile.id === 'cn' ? 'Yv' : 'Kv']: () => effects.push('disablePointerMonitoring'),
     });
     vm.runInContext(handler, env);
-    for (const action of [...actions, 'unknown']) env.$h(action);
+    for (const action of [...actions, 'unknown']) env.Sm(action);
     assert.deepEqual(effects, locked ? [] : enabled ? actions : actions.slice(3));
     assert.equal(pointer.value, !locked);
   }
@@ -137,20 +137,20 @@ test('official app-shortcut consumer dispatches exactly one enabled action and h
 });
 
 test('official fullscreen automation follows transitions without clearing a manually enabled mode when disabled', () => {
-  const handler = declaration(view.source, 'nm', node => view.source.slice(node.start, node.end).includes('autoGameModeOnFullscreen'));
+  const handler = declaration(view.source, 'Tm', node => view.source.slice(node.start, node.end).includes('autoGameModeOnFullscreen'));
   const settings = { autoGameModeOnFullscreen: true };
   const effects = [];
   const env = vm.createContext({
-    Kr: false, Et: { value: false }, vt: () => settings,
-    is: value => { env.Et.value = value; effects.push(value); },
+    ra: false, $t: { value: false }, ht: () => settings,
+    Ms: value => { env.$t.value = value; effects.push(value); },
   });
   vm.runInContext(handler, env);
-  for (const fullscreen of [false, true, true, false, false]) env.nm(fullscreen);
+  for (const fullscreen of [false, true, true, false, false]) env.Tm(fullscreen);
   assert.deepEqual(effects, [true, false]);
   settings.autoGameModeOnFullscreen = false;
-  env.Et.value = true;
-  env.nm(false);
-  assert.equal(env.Et.value, true);
+  env.$t.value = true;
+  env.Tm(false);
+  assert.equal(env.$t.value, true);
   assert.deepEqual(effects, [true, false]);
 });
 

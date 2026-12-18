@@ -7,7 +7,7 @@
 
 **Wuwa Tappo for Mac, for both the CN and Global servers.** It keeps each server's interface, character assets and official services, and replaces the Windows backend with a native macOS backend rebuilt in Rust and Tauri. No Wine, Windows or virtual machine is needed.
 
-This is an **unofficial, community-maintained macOS port**. The CN and Global versions are packaged separately and follow their own official updates. Both builds on the main branch align with official **1.0.5**.
+This is an **unofficial, community-maintained macOS port**. The CN and Global versions are packaged separately and follow their own official updates. Both builds on the main branch align with official **1.0.6**.
 
 ## Download and use
 
@@ -27,7 +27,7 @@ Both apps can be installed at the same time. Each keeps its own login, settings,
 - **Complete assets:** Each installer includes its region's interface and bundled assets, so you don't need to download or extract the EXE separately. Login, asset updates and online features still need an internet connection.
 - **First launch:** The current version is not notarized by Apple. If macOS blocks it, go to System Settings → Privacy & Security, confirm the source and choose **Open Anyway**. You don't need to turn off System Integrity Protection.
 - **Input Monitoring:** In System Settings → Privacy & Security → Input Monitoring, add the app you use and turn it on. Each server's app needs its own permission. Quit and reopen the app when macOS asks; the pet responds to global keyboard and mouse input only after that.
-- **Login:** CN uses the official login screen inside the app. Global uses the official browser login, which then returns to the app. On first launch you can choose **This session only**, or have the Keychain remember your login.
+- **Login:** CN uses the official login screen inside the app. Global uses the official browser login, which then returns to the app. On first launch you can choose **This session only**, or choose **Remember sign-in** to restore a valid session from Keychain after a restart. Use **重新选择登录保存方式（重启）** in the macOS app menu to change your choice.
 
 To update, quit the old version first, then replace the app of the same name in Applications. Don't run several copies at once. If the pet doesn't respond to input after an update, check the Input Monitoring permission; if needed, remove the old entry, add the latest version again and restart the app.
 
@@ -82,7 +82,7 @@ To switch back to CN, run `export WUWA_REGION=cn`. Shortcut commands such as `np
 
 ```bash
 export WUWA_REGION=cn
-npm run assets:sync -- --installer "$HOME/Downloads/WuwaTappo-cn_1.0.5_x64-setup.exe"
+npm run assets:sync -- --installer "$HOME/Downloads/WuwaTappo-cn_1.0.6_x64-setup.exe"
 npm run icons
 npm run prepare:frontend
 ```

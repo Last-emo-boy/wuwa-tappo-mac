@@ -14,7 +14,7 @@ test('selected region runtime and Windows installer have separate exhaustive inv
   assert.equal(runtimeCommands.length, 57);
   assert.equal(contract.commands.filter(item => item.kind === 'application' && item.scopes.includes('windows-installer')).length, profile.id === 'cn' ? 9 : 11);
   assert.equal(contract.commands.filter(item => item.kind === 'plugin').length, profile.id === 'cn' ? 116 : 120);
-  assert.equal(contract.events.length, profile.id === 'cn' ? 68 : 69);
+  assert.equal(contract.events.length, profile.id === 'cn' ? 70 : 71);
   assert.equal(contract.sourceApplication.region, profile.region);
   assert.equal(contract.sourceApplication.version, JSON.parse(fs.readFileSync(path.join(root, profile.upstreamLock), 'utf8')).version);
   assert.equal(Object.hasOwn(contract.runtimeConstants, 'authCallbackScheme'), profile.id === 'global');
@@ -83,20 +83,22 @@ test('official gamepad consumer counts once, keeps feedback and respects both in
   const expression = callback.body.body[0].expression;
   assert.equal(expression.operator, '||');
   assert.equal(expression.left.operator, '||');
-  const [count, feedback] = expression.right.expressions;
+  const [count, feedback, reaction] = expression.right.expressions;
   assert.equal(count.callee.property.name, 'incrementLocalClickCount');
   for (const [firstGuard, secondGuard, expected] of [[false, false, 1], [true, false, 0], [false, true, 0], [true, true, 0]]) {
-    let counts = 0, claps = 0;
+    let counts = 0, claps = 0, reactions = 0;
     const handler = vm.runInNewContext(source, {
       [site.callee]: (name, listener) => { assert.equal(name, event.name); return listener; },
       [expression.left.left.callee.name]: () => firstGuard,
       [expression.left.right.name]: secondGuard,
       [count.callee.object.name]: { incrementLocalClickCount() { counts += 1; } },
       [feedback.callee.name]: () => { claps += 1; },
+      [reaction.callee.name]: () => { reactions += 1; },
     });
     handler();
     assert.equal(counts, expected);
     assert.equal(claps, expected);
+    assert.equal(reactions, expected);
   }
 });
 
