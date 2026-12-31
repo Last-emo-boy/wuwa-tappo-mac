@@ -1,12 +1,12 @@
 {
   "schemaVersion": 2,
-  "application": "WuwaTappo-global 1.0.6",
+  "application": "WuwaTappo-global 1.0.7",
   "region": "GLOBAL",
   "source": {
-    "main": "index-0FdLwWnc.js",
-    "room": "index-Cacuf2dR.js",
-    "login": "index-0FdLwWnc.js",
-    "loginView": "login-B2dzVNZs.js"
+    "main": "index-BGymtiA_.js",
+    "room": "index-B5s3Sf1C.js",
+    "login": "index-BGymtiA_.js",
+    "loginView": "login-DDL3m0Pp.js"
   },
   "http": {
     "baseUrl": "https://api-wutheringwaves-wuwatappo.kurogames-global.com",
@@ -56,8 +56,37 @@
           "source",
           "playerId",
           "serverId",
-          "is_domestic"
+          "is_domestic",
+          "device_id",
+          "device_name",
+          "platform"
         ]
+      },
+      {
+        "method": "POST",
+        "path": "/api/frontend/user/devices/activate",
+        "parameters": []
+      },
+      {
+        "method": "POST",
+        "path": "/api/frontend/user/devices/update",
+        "parameters": [
+          "device_id",
+          "device_name"
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/api/frontend/user/devices/remove",
+        "parameters": [
+          "device_id"
+        ],
+        "callSites": 2
+      },
+      {
+        "method": "GET",
+        "path": "/api/frontend/user/devices",
+        "parameters": []
       },
       {
         "method": "POST",
@@ -83,7 +112,10 @@
         "path": "/api/auth/uid-login",
         "parameters": [
           "playerId",
-          "code"
+          "code",
+          "device_id",
+          "device_name",
+          "platform"
         ]
       },
       {
@@ -228,6 +260,12 @@
   },
   "auth": {
     "mode": "browser_oauth",
+    "sdk": {
+      "scriptUrl": "https://pro-cdn-sdk.kurogame.com/pro/web-sdk/1.x/kr-sdk.js",
+      "stylesheetUrl": "https://pro-cdn-sdk.kurogame.com/pro/web-sdk/1.x/style.css",
+      "sourceScriptUrl": "//pro-cdn-sdk.kurogame.com/pro/web-sdk/1.x/kr-sdk.js",
+      "sourceStylesheetUrl": "//pro-cdn-sdk.kurogame.com/pro/web-sdk/1.x/style.css"
+    },
     "browserOAuthRequired": true,
     "nativeDeepLinkRequired": true,
     "playerQuery": {
@@ -241,6 +279,7 @@
     },
     "loginSuccessEvent": "cat-auth-login-success",
     "businessTokenCookie": "kuro_infoToken",
+    "deviceSleepingCookie": "kuro_deviceSleeping",
     "businessExpiryCookie": "kuro_lastLoginTime",
     "cookieAttributes": "expires; path=/; SameSite=None; Secure",
     "bearerAuthFromCookie": true,

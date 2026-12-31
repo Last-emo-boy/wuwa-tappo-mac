@@ -115,9 +115,10 @@ fn attach(controller: Retained<GCController>, app: &AppHandle) -> Option<Control
         let app = app.clone();
         let handler = RcBlock::new(
             move |_: NonNull<GCControllerButtonInput>, _: f32, down: objc2::runtime::Bool| {
-                if pressed.update(down.as_bool()) && active.load(Ordering::Acquire) {
-                    // The official 1.0.2 consumer owns the game-mode/reporting
-                    // gates. Keep this separate from keyboard and mouse streams.
+                if pressed.update(down.as_bool())
+                    && active.load(Ordering::Acquire)
+                    && !crate::windows::pet_sleeping(&app)
+                {
                     if let Err(error) = app.emit("gamepad-button-press", ()) {
                         eprintln!("Game controller event delivery failed: {error}");
                     }

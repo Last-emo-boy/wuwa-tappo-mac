@@ -17,7 +17,8 @@ const files = new Map(await Promise.all((await readdir(path.join(source, 'assets
 const original = files.get(entry);
 if (!original?.includes(`const APP_REGION="${profile.region}"`)) throw new Error(`Expected official ${profile.region} frontend.`);
 let main = patchActivityConfigConcurrency(patchMacUpdater(original));
-main = profile.region === 'CN' ? patchDomesticSdkUrls(main) : patchGlobalAuthListener(main);
+main = patchDomesticSdkUrls(main, profile.region);
+if (profile.region === 'GLOBAL') main = patchGlobalAuthListener(main);
 files.set(entry, patchSessionBarriers(patchMacShortcutLabels(main), profile.region === 'CN' ? 1 : 2));
 
 function patchOne(description, matches, patch) {
@@ -27,7 +28,7 @@ function patchOne(description, matches, patch) {
   files.set(name, patch(content));
 }
 
-patchOne('modal event bridge', name => /\/modalBridge-[^/]+\.js$/.test(name), patchLoginReady);
+patchOne('modal event bridge', (_, content) => content.includes('"login-modal-open"'), patchLoginReady);
 patchOne('update settings view', (_, content) => content.includes('"setting-btn btn-check-update"'), patchMacReleasesButton);
 patchOne('About view', (_, content) => /t=[$\w]+\(\(\)=>k\("about_content"\)/.test(content), content => patchMacAbout(content, profile.region));
 patchOne('main layout view', (_, content) => content.includes('[main] window layout during open failed'), patchMacLayoutBarriers);

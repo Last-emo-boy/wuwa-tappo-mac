@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "region": "CN",
-  "version": "1.0.6",
-  "manifestUrl": "https://mc-wuwatappo.kurogames-global.com/app/version-json/latest.json?t=1796093550",
+  "version": "1.0.7",
+  "manifestUrl": "https://mc-wuwatappo.kurogames-global.com/app/version-json/latest.json?t=1798601579",
   "installer": {
-    "url": "https://mc-wuwatappo.kurogames-global.com/app/5d0e6cf8-5e1f-4d91-b03c-6ebc3c14506d/WuwaTappo-cn_1.0.6_x64-setup.exe",
-    "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSSnV4aU5ob1MxTGVHSWxTQi8xL052K2lJMlRJc2luTllIUm52VnhjZXZTVUFQb2hVNnVOcVJPREJPcEN5dzMvdVhzamRzS2IxYkZBQzcvQkhrUG1hMU91dGJzYytRREE4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MDI4NDQzCWZpbGU6V3V3YVRhcHBvLWNuXzEuMC42X3g2NC1zZXR1cC5leGUKbHhlSWF6ZW5acWpmOXg3RjFoMzZDU3NPUUZ4cXg1MWdWZVFHYTN1SjZDcWQ0SVhMMlIwdE5WaHFwTi9NSHo4Yk9HdFcyTjFudVJ2UGpveDZET1BZQnc9PQo=",
-    "sha256": "c6d9897a1ff42b214f6a15b2acd1e918dae4cfbc90cd38b7e6af240ba6da6323",
-    "size": 202095328
+    "url": "https://mc-wuwatappo.kurogames-global.com/app/1d026f88-ce21-4f51-8591-2ba9eb9c7a54/WuwaTappo-cn_1.0.7_x64-setup.exe",
+    "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSSnV4aU5ob1MxTFZyN1hmbjN5SDYrZyt3cEFnVkhybVMreDdna2x3MW1pcE0rbTcwRXA1YXVoV0FGc1N6aHZERndtbklMNWZjQndhMnZuNnN6S3RISFhIblpubWUrOUF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTQ2MTgwCWZpbGU6V3V3YVRhcHBvLWNuXzEuMC43X3g2NC1zZXR1cC5leGUKY2ZTZzJCbzkzSEsxM1lNTldocmJhYjF3L0RqOGRRZm1MWWRxMEx4Ym4rSWV2V3dJa0d4MzFYMmVwTDk0bWwyVU1DRTVmbC94ek9naE9MN2hjem5rQmc9PQo=",
+    "sha256": "d33604a357a4249c0c6bf408d6c8f9a60f7dc8b989915d337d04b114b6a32238",
+    "size": 202219744
   }
 }

@@ -65,19 +65,20 @@ test('official shortcut bindings retain VK values while macOS displays Option an
 });
 
 test('official settings save the complete shortcut map and retain actionable native errors', async () => {
-  const save = declaration(settings.source, 'V', node => settings.source.slice(node.start, node.end).includes('set_app_shortcuts'));
+  const saveName = profile.id === 'cn' ? 'V' : 'H';
+  const save = declaration(settings.source, saveName, node => settings.source.slice(node.start, node.end).includes('set_app_shortcuts'));
   for (const error of [null, 'duplicate', 'occupied', 'unavailable']) {
     const events = [], warnings = [], calls = [];
     const old = { ...contract.runtimeConstants.appShortcuts, alwaysOnTop: { modifiers: 8, key: 71 } };
     const env = vm.createContext({
-      A: { value: false }, $: { value: 'recording' }, t: { action: 'togglePet' },
-      wn: operation => operation(), Rs: async () => structuredClone(old),
-      Ts: async (command, payload) => { calls.push({ command, payload: structuredClone(payload) }); if (error) throw error; },
+      A: { value: false }, $: { value: 'recording' }, s: { action: 'togglePet' },
+      Rn: operation => operation(), Os: async () => structuredClone(old),
+      Gt: async (command, payload) => { calls.push({ command, payload: structuredClone(payload) }); if (error) throw error; },
       B: (type, payload) => events.push({ type, payload: structuredClone(payload) }),
-      c: key => key, Pe: key => warnings.push(key),
+      u: key => key, Pe: key => warnings.push(key),
     });
     vm.runInContext(save, env);
-    await env.V({ modifiers: 8, key: 75 });
+    await env[saveName]({ modifiers: 8, key: 75 });
     assert.equal(env.A.value, false);
     assert.deepEqual(calls, [{ command: 'set_app_shortcuts', payload: { config: { ...old, togglePet: { modifiers: 8, key: 75 } } } }]);
     if (error) {
@@ -92,86 +93,89 @@ test('official settings save the complete shortcut map and retain actionable nat
 });
 
 test('official shortcut capture does not reactivate a blurred field after a delayed native reply', async () => {
-  const focus = declaration(settings.source, 'C', node => settings.source.slice(node.start, node.end).includes('os(!0)'));
-  const blur = declaration(settings.source, 'M', node => settings.source.slice(node.start, node.end).includes('os(!1)'));
+  const focus = declaration(settings.source, 'C', node => settings.source.slice(node.start, node.end).includes('rs(!0)'));
+  const blur = declaration(settings.source, 'E', node => settings.source.slice(node.start, node.end).includes('rs(!1)'));
   let finish;
   const calls = [];
   const env = vm.createContext({
-    T: 0, R: { value: false }, m: { value: false }, $: { value: '' }, O: null,
-    os: active => { calls.push(active); return active ? new Promise(resolve => { finish = resolve; }) : Promise.resolve(); },
-    Pe: () => assert.fail('Unexpected capture error'), c: key => key, d: { value: { blur() {} } },
+    R: 0, T: { value: false }, m: { value: false }, $: { value: '' }, O: null,
+    rs: active => { calls.push(active); return active ? new Promise(resolve => { finish = resolve; }) : Promise.resolve(); },
+    Pe: () => assert.fail('Unexpected capture error'), u: key => key, d: { value: { blur() {} } },
   });
   vm.runInContext(focus + blur, env);
   const pending = env.C();
-  assert.equal(env.R.value, true);
+  assert.equal(env.T.value, true);
   assert.equal(env.m.value, false);
-  env.M();
+  env.E();
   finish();
   await pending;
   assert.deepEqual(calls, [true, false]);
-  assert.equal(env.R.value, false);
+  assert.equal(env.T.value, false);
   assert.equal(env.m.value, false);
 });
 
-test('official app-shortcut consumer dispatches exactly one enabled action and honors the lock', () => {
-  const handler = declaration(view.source, 'Sm', node => view.source.slice(node.start, node.end).includes('disablePointerMonitoring'));
+test('official app-shortcut consumer dispatches once and defers toggles while dragging', () => {
+  const handler = declaration(view.source, 'cv', node => view.source.slice(node.start, node.end).includes('disablePointerMonitoring'));
+  const apply = declaration(view.source, 'sf', node => view.source.slice(node.start, node.end).includes('disablePointerMonitoring'));
   const actions = ['togglePet', 'gameMode', 'switchScreen', 'alwaysOnTop', 'autoGameModeOnFullscreen', 'disablePointerMonitoring'];
-  for (const locked of [false, true]) for (const enabled of [false, true]) {
-    const effects = [], settings = {}, pointer = {value: false};
+  for (const locked of [false, true]) for (const dragging of [false, true]) {
+    const effects = [], settings = {}, pointer = { value: false }, queued = new Map();
     const env = vm.createContext({
-      Le: () => locked, bw: () => enabled, kw: () => enabled,
-      au: () => effects.push('togglePet'), Em: () => effects.push('gameMode'),
-      [profile.id === 'cn' ? 'Kg' : 'Xg']: () => enabled,
-      [profile.id === 'cn' ? 'Xg' : 'zg']: () => effects.push('switchScreen'),
-      Cm: () => effects.push('alwaysOnTop'),
-      Vn: update => Object.assign(settings, update), ht: () => settings, Je: pointer, ra: false,
-      [profile.id === 'cn' ? 'Wv' : 'Yv']: () => effects.push('autoGameModeOnFullscreen'),
-      [profile.id === 'cn' ? 'Yv' : 'Kv']: () => effects.push('disablePointerMonitoring'),
+      Oe: () => locked, $: { value: true }, Qr: () => dragging, C: queued, y: false,
+      Os: () => effects.push('togglePet'), vv: () => effects.push('gameMode'),
+      [profile.id === 'cn' ? 'rd' : 'od']: () => effects.push('switchScreen'),
+      lv: () => effects.push('alwaysOnTop'),
+      Qn: update => Object.assign(settings, update), dt: () => settings, k: pointer, ba: false,
+      [profile.id === 'cn' ? 'ry' : 'oy']: () => effects.push('autoGameModeOnFullscreen'),
+      [profile.id === 'cn' ? 'oy' : 'ay']: () => effects.push('disablePointerMonitoring'),
     });
-    vm.runInContext(handler, env);
-    for (const action of [...actions, 'unknown']) env.Sm(action);
-    assert.deepEqual(effects, locked ? [] : enabled ? actions : actions.slice(3));
-    assert.equal(pointer.value, !locked);
+    vm.runInContext(handler + apply, env);
+    for (const action of [...actions, 'unknown']) env.cv(action);
+    assert.deepEqual(effects, locked ? [] : dragging ? actions.slice(0, 2) : actions);
+    assert.deepEqual([...queued.keys()], !locked && dragging ? actions.slice(3) : []);
+    assert.equal(env.y, !locked && dragging);
+    assert.equal(pointer.value, !locked && !dragging);
   }
   assert.deepEqual(new Set(contract.events.find(event => event.name === 'app-shortcut').payload.enum), new Set(actions));
 });
 
 test('official fullscreen automation follows transitions without clearing a manually enabled mode when disabled', () => {
-  const handler = declaration(view.source, 'Tm', node => view.source.slice(node.start, node.end).includes('autoGameModeOnFullscreen'));
+  const handler = declaration(view.source, 'mv', node => view.source.slice(node.start, node.end).includes('autoGameModeOnFullscreen'));
   const settings = { autoGameModeOnFullscreen: true };
   const effects = [];
   const env = vm.createContext({
-    ra: false, $t: { value: false }, ht: () => settings,
-    Ms: value => { env.$t.value = value; effects.push(value); },
+    ba: false, en: { value: false }, dt: () => settings,
+    Ka: value => { env.en.value = value; effects.push(value); },
   });
   vm.runInContext(handler, env);
-  for (const fullscreen of [false, true, true, false, false]) env.Tm(fullscreen);
+  for (const fullscreen of [false, true, true, false, false]) env.mv(fullscreen);
   assert.deepEqual(effects, [true, false]);
   settings.autoGameModeOnFullscreen = false;
-  env.$t.value = true;
-  env.Tm(false);
-  assert.equal(env.$t.value, true);
+  env.en.value = true;
+  env.mv(false);
+  assert.equal(env.en.value, true);
   assert.deepEqual(effects, [true, false]);
 });
 
 test('official desktop-safe-area consumer keeps application fullscreen separate from desktop fullscreen', async () => {
   const source = findSource(value => value.includes('typeof e.foregroundApplicationFullscreen=="boolean"')).source;
-  const functions = ['$t', 'ce', 're', 'Vt'].map(name => declaration(source, name)).join('\n');
+  const desktop = profile.id === 'cn' ? 'x' : 'D';
+  const functions = ['Ht', 'ce', 're', profile.id === 'cn' ? 'Kt' : 'Ut'].map(name => declaration(source, name)).join('\n');
   const insets = { left: 0, top: 0, right: 0, bottom: 0 };
   let reply;
   const env = vm.createContext({
     u: async command => command === 'get_main_desktop_safe_area' ? reply : insets,
-    W: insets, D: null, x: false, Se: false, q: null, ge: insets, $: insets,
+    W: insets, D: null, x: null, ge: false, q: null, he: insets, $: insets,
     console: { warn: () => assert.fail('Unexpected safe-area failure') },
   });
   vm.runInContext(functions, env);
   reply = { insets, autoHideEdge: null, foregroundFullscreen: false, foregroundApplicationFullscreen: true };
-  await env.$t();
-  assert.equal(env.x, false);
-  assert.equal(env.Se, true);
+  await env.Ht();
+  assert.equal(env[desktop], false);
+  assert.equal(env.ge, true);
   reply = { insets, autoHideEdge: null, foregroundFullscreen: true, foregroundApplicationFullscreen: false };
-  await env.$t();
-  assert.equal(env.x, true);
-  assert.equal(env.Se, false);
+  await env.Ht();
+  assert.equal(env[desktop], true);
+  assert.equal(env.ge, false);
   assert.equal(contract.commands.find(command => command.name === 'get_main_desktop_safe_area').response.properties.foregroundApplicationFullscreen.type, 'boolean');
 });

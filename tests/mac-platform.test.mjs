@@ -94,13 +94,14 @@ test('diagnostics omit credentials, URL query values and high-entropy values', a
   view.emit('unhandledrejection', { reason: new Error('Authorization: Bearer synthetic-authorization-value') });
   view.emit('unhandledrejection', { reason: new Error('cookie=kuro_infoToken=synthetic-cookie-value') });
   view.emit('unhandledrejection', { reason: new Error('token=synthetic-token-value') });
+  view.emit('unhandledrejection', { reason: new Error('kick_ticket=synthetic-ticket-value') });
   view.emit('unhandledrejection', { reason: new Error('failed value 0123456789abcdefghijklmnopqrstuvwxyz0123456789') });
   await drain();
   const logs = view.logs().join('\n');
   assert.match(logs, /\[url omitted\]/);
   assert.match(logs, /Sensitive error message omitted/);
   assert.match(logs, /\[value omitted\]/);
-  for (const value of ['sdk.example', 'synthetic-query-value', 'synthetic-stack-secret', 'synthetic-authorization-value', 'synthetic-cookie-value', 'synthetic-token-value', '0123456789abcdefghijklmnopqrstuvwxyz0123456789']) {
+  for (const value of ['sdk.example', 'synthetic-query-value', 'synthetic-stack-secret', 'synthetic-authorization-value', 'synthetic-cookie-value', 'synthetic-token-value', 'synthetic-ticket-value', '0123456789abcdefghijklmnopqrstuvwxyz0123456789']) {
     assert.equal(logs.includes(value), false);
   }
 });

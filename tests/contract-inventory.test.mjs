@@ -11,10 +11,10 @@ import { contract, profile, root, assetDirectory } from './frontend-context.mjs'
 const runtimeCommands = contract.commands.filter(item => item.kind === 'application' && item.scopes.includes('application-runtime'));
 
 test('selected region runtime and Windows installer have separate exhaustive inventories', () => {
-  assert.equal(runtimeCommands.length, 57);
+  assert.equal(runtimeCommands.length, 67);
   assert.equal(contract.commands.filter(item => item.kind === 'application' && item.scopes.includes('windows-installer')).length, profile.id === 'cn' ? 9 : 11);
   assert.equal(contract.commands.filter(item => item.kind === 'plugin').length, profile.id === 'cn' ? 116 : 120);
-  assert.equal(contract.events.length, profile.id === 'cn' ? 70 : 71);
+  assert.equal(contract.events.length, profile.id === 'cn' ? 73 : 74);
   assert.equal(contract.sourceApplication.region, profile.region);
   assert.equal(contract.sourceApplication.version, JSON.parse(fs.readFileSync(path.join(root, profile.upstreamLock), 'utf8')).version);
   assert.equal(Object.hasOwn(contract.runtimeConstants, 'authCallbackScheme'), profile.id === 'global');
@@ -84,19 +84,24 @@ test('official gamepad consumer counts once, keeps feedback and respects both in
   assert.equal(expression.operator, '||');
   assert.equal(expression.left.operator, '||');
   const [count, feedback, reaction] = expression.right.expressions;
-  assert.equal(count.callee.property.name, 'incrementLocalClickCount');
-  for (const [firstGuard, secondGuard, expected] of [[false, false, 1], [true, false, 0], [false, true, 0], [true, true, 0]]) {
+  const module = fs.readFileSync(path.join(assetDirectory, site.file), 'utf8');
+  const helper = module.match(/function ([$\w]+)\(\)\{([$\w]+)\.value\|\|([$\w]+)\.incrementLocalClickCount\(\)\}/);
+  assert.equal(helper?.[1], count.callee.name);
+  for (const [firstGuard, secondGuard, sleeping, expected] of [
+    [false, false, false, 1], [true, false, false, 0], [false, true, false, 0], [true, true, false, 0], [false, false, true, 1],
+  ]) {
     let counts = 0, claps = 0, reactions = 0;
-    const handler = vm.runInNewContext(source, {
+    const handler = vm.runInNewContext(helper[0] + source, {
       [site.callee]: (name, listener) => { assert.equal(name, event.name); return listener; },
       [expression.left.left.callee.name]: () => firstGuard,
       [expression.left.right.name]: secondGuard,
-      [count.callee.object.name]: { incrementLocalClickCount() { counts += 1; } },
+      [helper[2]]: { value: sleeping },
+      [helper[3]]: { incrementLocalClickCount() { counts += 1; } },
       [feedback.callee.name]: () => { claps += 1; },
       [reaction.callee.name]: () => { reactions += 1; },
     });
     handler();
-    assert.equal(counts, expected);
+    assert.equal(counts, sleeping ? 0 : expected);
     assert.equal(claps, expected);
     assert.equal(reactions, expected);
   }

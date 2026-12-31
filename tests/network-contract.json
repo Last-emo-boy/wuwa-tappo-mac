@@ -1,12 +1,12 @@
 {
   "schemaVersion": 2,
-  "application": "WuwaTappo-cn 1.0.6",
+  "application": "WuwaTappo-cn 1.0.7",
   "region": "CN",
   "source": {
-    "main": "index-xsA2MGQ8.js",
-    "room": "index-BIjyJvO4.js",
-    "login": "useLogin-C3_W3LAq.js",
-    "loginView": "login-BrmTnfVB.js"
+    "main": "index-BgjmWemv.js",
+    "room": "index-D6nMp6kH.js",
+    "login": "useLogin-CY_kOIEg.js",
+    "loginView": "login-D9Y2Kz9s.js"
   },
   "http": {
     "baseUrl": "https://api-mc-wuwatappo.kurogames-global.com",
@@ -22,11 +22,15 @@
     "maintenanceStatus": 601,
     "publicConfigPath": "/api/common/activity-config",
     "endpoints": [
-      {"method": "POST", "path": "/api/auth/login", "parameters": ["cuid", "puid", "channelId", "userid", "cname", "accessToken", "source", "playerId", "serverId", "is_domestic"]},
+      {"method": "POST", "path": "/api/auth/login", "parameters": ["cuid", "puid", "channelId", "userid", "cname", "accessToken", "source", "playerId", "serverId", "is_domestic", "device_id", "device_name", "platform"]},
+      {"method": "POST", "path": "/api/frontend/user/devices/activate", "parameters": []},
+      {"method": "POST", "path": "/api/frontend/user/devices/update", "parameters": ["device_id", "device_name"]},
+      {"method": "POST", "path": "/api/frontend/user/devices/remove", "parameters": ["device_id"], "callSites": 2},
+      {"method": "GET", "path": "/api/frontend/user/devices", "parameters": []},
       {"method": "POST", "path": "/api/frontend/user/logout", "parameters": ["click_num"]},
       {"method": "GET", "path": "/api/frontend/user/me", "parameters": []},
       {"method": "POST", "path": "/api/auth/uid-send-code", "parameters": ["playerId"]},
-      {"method": "POST", "path": "/api/auth/uid-login", "parameters": ["playerId", "code"]},
+      {"method": "POST", "path": "/api/auth/uid-login", "parameters": ["playerId", "code", "device_id", "device_name", "platform"]},
       {"method": "POST", "path": "/api/auth/player/query", "parameters": ["cuid", "is_domestic", "accessToken", "cname"]},
       {"method": "GET", "path": "/api/frontend/user/renew-token", "parameters": []},
       {"method": "GET", "path": "/api/common/activity-config", "parameters": []},
@@ -75,6 +79,7 @@
     "viewOpenedEvent": "cat-inland-login-view-opened",
     "loginSuccessEvent": "cat-auth-login-success",
     "businessTokenCookie": "kuro_infoToken",
+    "deviceSleepingCookie": "kuro_deviceSleeping",
     "businessExpiryCookie": "kuro_lastLoginTime",
     "cookieAttributes": "expires; path=/; SameSite=None; Secure",
     "bearerAuthFromCookie": true,

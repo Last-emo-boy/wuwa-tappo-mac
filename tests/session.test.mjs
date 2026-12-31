@@ -225,7 +225,7 @@ async function officialTokenFlow(view, refreshToken) {
   const bindings = [
     'getCookie', 'setCookie', 'TOKEN_RENEW_THRESHOLD_MS', 'TOKEN_RENEW_POLL_INTERVAL_MS',
     'parseTokenExpireMs', 'getTokenRemainingMs', 'shouldRenewToken',
-    'applyAuthTokens', 'clearAuthTokens', 'renewTokenIfNeeded',
+    'applyAuthTokens', 'clearAuthTokens', 'renewTokenIfNeeded', 'isDeviceSessionSleeping', 'setDeviceSessionSleeping',
   ];
   const definitions = bindings.map(name => {
     const node = nodes.find(node => node.type === 'FunctionDeclaration' && node.id.name === name)
@@ -240,12 +240,12 @@ async function officialTokenFlow(view, refreshToken) {
   });
   return vm.runInContext(definitions.join('\n') + `
     let renewInFlight = null;
-    ({ getCookie, applyAuthTokens, clearAuthTokens, renewTokenIfNeeded,
+    ({ getCookie, applyAuthTokens, clearAuthTokens, renewTokenIfNeeded, isDeviceSessionSleeping,
        threshold: TOKEN_RENEW_THRESHOLD_MS, pollInterval: TOKEN_RENEW_POLL_INTERVAL_MS })
   `, view.context);
 }
 
-test('official 1.0.6 login and renewal keep the server expiry across Keychain restores', async () => {
+test('official 1.0.7 login and renewal keep the server expiry across Keychain restores', async () => {
   const base = Math.floor(Date.now() / 1000) * 1000;
   const signedInUntil = base + 60 * 60 * 1000;
   const renewedUntil = base + 4 * 24 * 60 * 60 * 1000;
@@ -277,6 +277,34 @@ test('official 1.0.6 login and renewal keep the server expiry across Keychain re
   assert.match(afterRenewal.document.cookie, /kuro_infoToken=synthetic-business-session/);
   assert.match(afterRenewal.document.cookie, new RegExp('kuro_lastLoginTime=' + renewedUntil));
   assert.deepEqual(secondNative.snapshot().cookies.map(cookie => cookie.expiresAt), [renewedUntil, renewedUntil]);
+});
+
+test('device sleep survives renewal and relaunch, then clears on activation or logout', async () => {
+  const until = Math.floor(Date.now() / 1000) * 1000 + 60_000;
+  const renewed = until + 3_600_000;
+  const native = nativeBackend();
+  const view = webview(native);
+  const auth = await officialTokenFlow(view, async () => ({ expire_at_ms: renewed }));
+  auth.applyAuthTokens({ token: 'synthetic', expire_time: until, is_active: 0 });
+  await view.flush();
+  assert.equal(auth.isDeviceSessionSleeping(), true);
+  assert.equal(await auth.renewTokenIfNeeded(true), true);
+  await view.flush();
+  const sleeping = native.snapshot().cookies.find(c => c.name === contract.auth.deviceSleepingCookie);
+  assert.equal(sleeping.expiresAt, renewed);
+
+  const restored = nativeBackend(native.snapshot());
+  const reopened = webview(restored);
+  const session = await officialTokenFlow(reopened, () => assert.fail('No renewal expected'));
+  assert.equal(session.isDeviceSessionSleeping(), true);
+  session.applyAuthTokens({ token: 'synthetic', expire_time: renewed, is_active: 1 });
+  await reopened.flush();
+  assert.equal(session.isDeviceSessionSleeping(), false);
+  assert.equal(restored.snapshot().cookies.some(c => c.name === contract.auth.deviceSleepingCookie), false);
+  session.applyAuthTokens({ token: 'synthetic', expire_time: renewed, is_active: 0 });
+  session.clearAuthTokens();
+  await reopened.flush();
+  assert.deepEqual(restored.snapshot().cookies, []);
 });
 
 test('official logout deletes the stored business session even if renewal is in flight', async () => {

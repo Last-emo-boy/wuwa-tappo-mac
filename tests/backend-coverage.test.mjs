@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
+import { parse } from 'acorn';
+import { contract, profile } from './frontend-context.mjs';
 import { patchSessionBarriers, patchLoginReady, patchDomesticSdkUrls, patchMacAbout } from '../scripts/patch-frontend.mjs';
 
 const root = new URL('../', import.meta.url);
-import { contract } from './frontend-context.mjs';
 
 test('every application runtime command has a macOS handler', async () => {
   const modules = ['lib', 'windows', 'storage', 'input', 'system', 'shortcuts'];
@@ -24,7 +25,27 @@ test('session flush barriers cover both SDK invoke wrappers without changing nat
   assert.ok(result.includes('cat-auth-login-success'));
   assert.ok(result.includes('cat-auth-logout'));
   assert.ok(result.includes('open_login_window'));
+  assert.ok(result.includes('open_login_devices_window'));
+  assert.ok(result.includes('restart_desktop_app'));
   assert.ok(!result.includes('__TAURI_INTERNALS__.invoke='));
+});
+
+test('cross-window sleep notification waits for the device cookie to be shared', async () => {
+  const wrapper = 'async function invoke(e,t={},n){return window.__TAURI_INTERNALS__.invoke(e,t,n)}';
+  const events = [];
+  let finish;
+  const invoke = vm.runInNewContext(patchSessionBarriers(wrapper, 1) + ';invoke', {
+    window: {
+      __WUWATAPPO_SESSION__: { flush: () => new Promise(resolve => { finish = resolve; }) },
+      __TAURI_INTERNALS__: { invoke: (_, payload) => events.push(payload.event) },
+    },
+  });
+  const pending = invoke('plugin:event|emit', { event: 'cat-device-sleep' });
+  await invoke('plugin:event|emit', { event: 'cat-login-overlay' });
+  assert.deepEqual(events, ['cat-login-overlay']);
+  finish();
+  await pending;
+  assert.deepEqual(events, ['cat-login-overlay', 'cat-device-sleep']);
 });
 
 test('unknown upstream wrapper versions fail the build instead of dropping the barrier', () => {
@@ -36,10 +57,38 @@ test('unknown upstream wrapper versions fail the build instead of dropping the b
 });
 
 test('first login waits for the Vue modal listener rather than a page-load timer', () => {
-  const result=patchLoginReady('function N(n){return o(u,t=>{n(t.payload??{})})}');
-  assert.ok(result.indexOf('await o(u,')<result.indexOf('invoke("login_window_ready")'));
+  const original = 'function N(n){return o(u,t=>{n(t.payload??{})})}';
+  const result = patchLoginReady(original);
+  assert.ok(result.indexOf('await o(u,') < result.indexOf('invoke("login_window_ready")'));
   assert.ok(result.includes('return unlisten'));
-  assert.throws(()=>patchLoginReady(''),/listener bridge changed/);
+  assert.throws(() => patchLoginReady(''), /listener bridge changed/);
+  assert.throws(() => patchLoginReady(original.repeat(2)), /listener bridge changed/);
+});
+
+test('the prepared entry signals login readiness only after the actual listener is attached', async () => {
+  const entry = new URL(profile.preparedDir + '/assets/' + contract.sourceApplication.entryModule, root);
+  const source = await readFile(entry, 'utf8');
+  const node = parse(source, { sourceType: 'module', ecmaVersion: 'latest' }).body
+    .find(item => item.type === 'FunctionDeclaration' && item.id.name === 'listenLoginModalOpen');
+  assert.ok(node);
+  const calls = [];
+  let attached, onModal;
+  const listen = (event, callback) => {
+    calls.push(event);
+    onModal = callback;
+    return new Promise(resolve => { attached = resolve; });
+  };
+  const subscribe = vm.runInNewContext(source.slice(node.start, node.end) + ';listenLoginModalOpen', {
+    listen, listen$1: listen, LOGIN_MODAL_OPEN_EVENT: 'login-modal-open',
+    window: { __TAURI_INTERNALS__: { invoke: command => calls.push(command) } },
+  });
+  const subscription = subscribe(payload => calls.push(payload.intent));
+  assert.deepEqual(calls, ['login-modal-open']);
+  const unlisten = () => calls.push('unlisten');
+  attached(unlisten);
+  assert.equal(await subscription, unlisten);
+  onModal({ payload: { intent: 'show' } });
+  assert.deepEqual(calls, ['login-modal-open', 'login_window_ready', 'show']);
 });
 
 test('CN SDK script and stylesheet use HTTPS from the local Tauri origin', () => {

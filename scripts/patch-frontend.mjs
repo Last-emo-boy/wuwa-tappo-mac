@@ -17,7 +17,11 @@ export function patchSessionBarriers(source, expectedWrappers = 2) {
     /async function (invoke(?:\$\d+)?)\(e,t=\{\},n\)\{return window\.__TAURI_INTERNALS__\.invoke\(e,t,n\)\}/g,
     (_, name) => {
       changes += 1;
-      return `async function ${name}(e,t={},n){if(e==="open_login_window"||e==="open_panel_window"||e==="reset_local_data"||e==="plugin:event|emit"&&(t.event==="cat-auth-login-success"||t.event==="cat-auth-logout"))await window.__WUWATAPPO_SESSION__?.flush();return window.__TAURI_INTERNALS__.invoke(e,t,n)}`;
+      return `async function ${name}(e,t={},n){`
+        + 'if(e==="open_login_window"||e==="open_panel_window"||e==="open_login_devices_window"'
+        + '||e==="restart_desktop_app"||e==="reset_local_data"'
+        + '||e==="plugin:event|emit"&&(t.event==="cat-auth-login-success"||t.event==="cat-auth-logout"||t.event==="cat-device-sleep"))'
+        + 'await window.__WUWATAPPO_SESSION__?.flush();return window.__TAURI_INTERNALS__.invoke(e,t,n)}';
     },
   );
   if (changes !== expectedWrappers) throw new Error(`Expected ${expectedWrappers} original Tauri invoke wrappers, found ${changes}. Reconcile the app version before building.`);
@@ -25,15 +29,25 @@ export function patchSessionBarriers(source, expectedWrappers = 2) {
 }
 
 export function patchLoginReady(source) {
-  const original='function N(n){return o(u,t=>{n(t.payload??{})})}';
-  const replacement='async function N(n){const unlisten=await o(u,t=>{n(t.payload??{})});await window.__TAURI_INTERNALS__.invoke("login_window_ready");return unlisten}';
-  if(source.split(original).length!==2) throw new Error('Original login listener bridge changed; reconcile modal readiness before building.');
-  return source.replace(original,replacement);
+  const listeners = [
+    'function N(n){return o(u,t=>{n(t.payload??{})})}', // 1.0.6 modal module
+    ...['listen', 'listen$1'].map(fn =>
+      `function listenLoginModalOpen(e){return ${fn}(LOGIN_MODAL_OPEN_EVENT,t=>{e(t.payload??{})})}`),
+  ];
+  const matches = listeners.filter(listener => source.includes(listener));
+  const [original] = matches;
+  if (matches.length !== 1 || source.indexOf(original) !== source.lastIndexOf(original)) {
+    throw new Error('Original login listener bridge changed; reconcile modal readiness before building.');
+  }
+  const ready = 'async ' + original.replace('return ', 'const unlisten=await ').slice(0, -1)
+    + ';await window.__TAURI_INTERNALS__.invoke("login_window_ready");return unlisten}';
+  return source.replace(original, () => ready);
 }
 
-export function patchDomesticSdkUrls(source) {
-  if (!source.includes('const APP_REGION="CN"')) {
-    throw new Error('Expected the official CN frontend. Extract the CN installer before building.');
+// The Global login view loads these same resources before starting browser OAuth.
+export function patchDomesticSdkUrls(source, region = 'CN') {
+  if (!['CN', 'GLOBAL'].includes(region) || !source.includes('const APP_REGION="' + region + '"')) {
+    throw new Error('Expected the official ' + region + ' frontend. Extract the ' + region + ' installer before building.');
   }
   let changes = 0;
   const patched = source.replace(
@@ -43,7 +57,7 @@ export function patchDomesticSdkUrls(source) {
       return `${prefix}https:${url}`;
     },
   );
-  if (changes !== 2) throw new Error(`Expected 2 CN SDK URLs, found ${changes}. Reconcile the app version before building.`);
+  if (changes !== 2) throw new Error(`Expected 2 ${region} SDK URLs, found ${changes}. Reconcile the app version before building.`);
   return patched;
 }
 

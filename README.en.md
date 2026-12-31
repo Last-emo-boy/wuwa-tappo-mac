@@ -7,11 +7,11 @@
 
 **Wuwa Tappo for Mac, for both the CN and Global servers.** It keeps each server's interface, character assets and official services, and replaces the Windows backend with a native macOS backend rebuilt in Rust and Tauri. No Wine, Windows or virtual machine is needed.
 
-This is an **unofficial, community-maintained macOS port**. The CN and Global versions are packaged separately and follow their own official updates. Both builds on the main branch align with official **1.0.6**.
+This is an **unofficial, community-maintained macOS port**. The CN and Global versions are packaged separately and follow their own official updates. Both builds on this branch align with official **1.0.7**.
 
 ## Download and use
 
-- **[1.0.5 preview](https://github.com/Last-emo-boy/wuwa-tappo-mac/releases/tag/preview-1.0.5-mac.1)**: includes the login update. If sign-in fails on 1.0.3, try this build.
+- **[1.0.6 preview](https://github.com/Last-emo-boy/wuwa-tappo-mac/releases/tag/preview-1.0.6-mac.1)**: includes the login update. If sign-in fails on 1.0.3, try this build.
 - **[1.0.3 stable](https://github.com/Last-emo-boy/wuwa-tappo-mac/releases/latest)**: still the release marked Latest.
 
 Download the `.dmg` for your account region, drag the app into Applications and open it. You can also use the matching `.zip`.
@@ -82,7 +82,7 @@ To switch back to CN, run `export WUWA_REGION=cn`. Shortcut commands such as `np
 
 ```bash
 export WUWA_REGION=cn
-npm run assets:sync -- --installer "$HOME/Downloads/WuwaTappo-cn_1.0.6_x64-setup.exe"
+npm run assets:sync -- --installer "$HOME/Downloads/WuwaTappo-cn_1.0.7_x64-setup.exe"
 npm run icons
 npm run prepare:frontend
 ```

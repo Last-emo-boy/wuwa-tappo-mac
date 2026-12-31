@@ -72,12 +72,13 @@ test('prepared resources preserve the selected region and contain its macOS adap
   const bootstrap = await readFile(path.join(root, profile.preparedDir, 'bootstrap.html'), 'utf8');
   assert.ok(bootstrap.includes(`<title>${profile.productName}</title>`));
   assert.ok(bootstrap.includes(`Wuwa Tappo · ${profile.label}`));
+  assert.ok(preparedMain.includes('isdkSrc="https://pro-cdn-sdk.kurogame.com/pro/web-sdk/1.x/kr-sdk.js"'));
+  assert.ok(preparedMain.includes('isdkCss="https://pro-cdn-sdk.kurogame.com/pro/web-sdk/1.x/style.css"'));
   if (profile.region === 'GLOBAL') {
     assert.ok(preparedMain.includes('listen("mac-oauth-callback-ready"'));
     assert.equal(preparedMain.includes('listen("deep-link://new-url"'), false);
     assert.ok(preparedMain.indexOf(listener) < preparedMain.indexOf(current));
   } else {
-    assert.ok(preparedMain.includes('isdkSrc="https://pro-cdn-sdk.kurogame.com/pro/web-sdk/1.x/kr-sdk.js"'));
     const login = findSource(source => source.includes('kuroSdkRetry="true"'));
     const preparedLogin = await readFile(path.join(root, profile.preparedDir, 'assets', login.name), 'utf8');
     assert.ok(preparedLogin.includes('document.getElementById("KrSDK")?.remove()'));

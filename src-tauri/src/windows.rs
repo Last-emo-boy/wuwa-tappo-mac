@@ -20,6 +20,7 @@ use tauri::{
 pub const COMMANDS: &[&str] = &[
     "apply_main_window_position",
     "close_about_window",
+    "close_login_devices_window",
     "close_login_window",
     "close_oss_notice_window",
     "close_panel_window",
@@ -28,6 +29,8 @@ pub const COMMANDS: &[&str] = &[
     "exit_app",
     "finish_main_window_monitor_switch",
     "get_app_update_detail",
+    "get_latest_app_version",
+    "get_login_devices_snapshot",
     "get_main_desktop_safe_area",
     "get_main_taskbar_insets",
     "get_maintenance_notice_payload",
@@ -35,6 +38,7 @@ pub const COMMANDS: &[&str] = &[
     "hide_main_after_maintenance_notice_ready",
     "is_force_update_locked",
     "open_about_window",
+    "open_login_devices_window",
     "open_login_window",
     "open_maintenance_notice",
     "open_oss_notice_window",
@@ -42,9 +46,13 @@ pub const COMMANDS: &[&str] = &[
     "open_update_window",
     "popup_main_dock_context_menu",
     "raise_panel_window_above_pets",
+    "register_overseas_login_protocol",
     "resize_login_window_to_content",
+    "restart_desktop_app",
+    "set_latest_app_version",
     "set_main_force_cursor_ignore",
     "set_main_hit_region",
+    "set_main_pet_sleeping",
     "set_main_skip_taskbar",
     "set_main_swallow_mouse",
     "set_main_window_content_bounds",
@@ -53,6 +61,7 @@ pub const COMMANDS: &[&str] = &[
     "set_native_input_cursor",
     "set_overlay_cursor",
     "set_panel_window_collapsed",
+    "should_close_panel_on_toggle",
     "show_toast_overlay",
     "hide_toast_overlay",
     "sync_aux_windows_to_main_monitor",
@@ -65,6 +74,9 @@ pub const COMMANDS: &[&str] = &[
 pub struct WindowState {
     hit: RwLock<HitState>,
     update: Mutex<Value>,
+    latest_version: Mutex<Option<String>>,
+    login_devices: Mutex<Option<Value>>,
+    pet_sleeping: AtomicBool,
     maintenance: Mutex<Option<Value>>,
     panel_collapsed: Mutex<bool>,
     pending_login: Mutex<Option<Value>>,
@@ -104,6 +116,12 @@ struct HitUpdate {
 
 fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
+}
+
+pub fn pet_sleeping(app: &AppHandle) -> bool {
+    app.state::<WindowState>()
+        .pet_sleeping
+        .load(Ordering::Acquire)
 }
 
 fn main_window(app: &AppHandle) -> Result<WebviewWindow, String> {
@@ -228,24 +246,20 @@ fn build_window(
                 }
             }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                // Drop the device list and its short-lived authorization with the webview.
+                if label == "login-devices" {
+                    let state = app.state::<WindowState>();
+                    if let Ok(mut windows) = state.auxiliary.write() {
+                        windows.remove(&label);
+                    }
+                    if let Ok(mut devices) = state.login_devices.lock() {
+                        *devices = None;
+                    }
+                    return;
+                }
                 api.prevent_close();
-                if let Ok(mut windows) = app.state::<WindowState>().auxiliary.write() {
-                    windows.remove(&label);
-                }
-                if let Some(w) = app.get_webview_window(&label) {
-                    if let Err(error) = w.hide() {
-                        eprintln!("Could not hide {label}: {error}");
-                    }
-                }
-                if label == "panel" {
-                    if let Err(error) = app.emit("cat-panel-window-closed", ()) {
-                        eprintln!("Panel close event failed: {error}");
-                    }
-                }
-                if label == "login" {
-                    if let Err(error) = app.emit("cat-login-overlay", json!({"open":false})) {
-                        eprintln!("Login close event failed: {error}");
-                    }
+                if let Err(error) = close(&app, &label) {
+                    eprintln!("Could not close {label}: {error}");
                 }
             }
         }
@@ -265,6 +279,9 @@ fn show_aux(
         Some(w) => w,
         None => build_window(app, label, route, size, true)?,
     };
+    if existed && window.is_minimized().map_err(err)? {
+        window.unminimize().map_err(err)?;
+    }
     center_on_main(app, &window)?;
     window.show().map_err(err)?;
     window.set_focus().map_err(err)?;
@@ -352,11 +369,20 @@ fn number(args: &Value, name: &str) -> Result<f64, String> {
 }
 
 fn close(app: &AppHandle, label: &str) -> Result<Value, String> {
-    app.state::<WindowState>()
+    let state = app.state::<WindowState>();
+    let was_open = state
         .auxiliary
         .write()
         .map_err(err)?
-        .remove(label);
+        .remove(label)
+        .is_some();
+    if label == "login" {
+        // The official login view responds to overlay dismissal by requesting close again.
+        if !was_open {
+            return Ok(Value::Null);
+        }
+        state.pending_login.lock().map_err(err)?.take();
+    }
     if let Some(w) = app.get_webview_window(label) {
         w.hide().map_err(err)?;
     }
@@ -390,6 +416,48 @@ pub fn dispatch(
                 w.emit("oss-notice-open", ()).map_err(err)?;
             }
         }
+        "register_overseas_login_protocol" => crate::auth::ensure_login_protocol(app)?,
+        "open_login_devices_window" => {
+            let caller = app
+                .get_webview_window(label)
+                .ok_or("Missing device list caller")?;
+            crate::session::require_app_window(&caller)?;
+            let devices = args
+                .get("payload")
+                .filter(|v| v.get("devices").is_some_and(Value::is_array))
+                .ok_or("Missing login device list")?;
+            *state.login_devices.lock().map_err(err)? = Some(devices.clone());
+            let result = show_aux(app, "login-devices", "/login-devices", (620., 520.)).and_then(
+                |(window, existed)| {
+                    if existed {
+                        window.emit("login-devices-changed", ()).map_err(err)?;
+                    }
+                    Ok(())
+                },
+            );
+            if let Err(error) = result {
+                *state.login_devices.lock().map_err(err)? = None;
+                return Err(error);
+            }
+        }
+        "get_login_devices_snapshot" | "close_login_devices_window" => {
+            if label != "login-devices" {
+                return Err("Only the device list window can access its snapshot".into());
+            }
+            let window = app
+                .get_webview_window(label)
+                .ok_or("Device list unavailable")?;
+            crate::session::require_app_window(&window)?;
+            if command == "get_login_devices_snapshot" {
+                return Ok(state
+                    .login_devices
+                    .lock()
+                    .map_err(err)?
+                    .clone()
+                    .unwrap_or(Value::Null));
+            }
+            window.close().map_err(err)?;
+        }
         "open_login_window" => {
             let intent = args
                 .get("intent")
@@ -421,6 +489,13 @@ pub fn dispatch(
                     .map_err(err)?;
             }
         }
+        "should_close_panel_on_toggle" => {
+            let visible = match app.get_webview_window("panel") {
+                Some(w) => w.is_visible().map_err(err)? && !w.is_minimized().map_err(err)?,
+                None => false,
+            };
+            return Ok(json!(visible));
+        }
         "open_panel_window" => {
             let tab = payload(args)
                 .get("tab")
@@ -433,6 +508,19 @@ pub fn dispatch(
             if existed {
                 w.emit("panel-open-tab", tab).map_err(err)?;
             }
+        }
+        "get_latest_app_version" => {
+            return Ok(json!(&*state.latest_version.lock().map_err(err)?))
+        }
+        "set_latest_app_version" => {
+            let version = match args.get("version") {
+                Some(Value::Null) => None,
+                Some(Value::String(v)) => Some(v.clone()),
+                _ => return Err("Invalid latest app version".into()),
+            };
+            *state.latest_version.lock().map_err(err)? = version.clone();
+            app.emit("cat-latest-app-version", version).map_err(err)?;
+            return Ok(Value::Bool(true));
         }
         "open_update_window" => {
             *state.update.lock().map_err(err)? = args.get("detail").cloned().unwrap_or(Value::Null);
@@ -518,6 +606,16 @@ pub fn dispatch(
                     .map_err(err)?;
                 *previous = collapsed;
             }
+        }
+        "set_main_pet_sleeping" => {
+            if label != "main" {
+                return Err("Only the main window can change pet sleep state".into());
+            }
+            let sleeping = args
+                .get("sleeping")
+                .and_then(Value::as_bool)
+                .ok_or("Missing sleep state")?;
+            state.pet_sleeping.store(sleeping, Ordering::Release);
         }
         "set_main_hit_region" => {
             let update: HitUpdate = serde_json::from_value(payload(args).clone()).map_err(err)?;
@@ -675,6 +773,7 @@ pub fn dispatch(
                 number(args, "y")?,
             )
         }
+        "restart_desktop_app" => app.request_restart(),
         "exit_app" => {
             state.stop.store(true, Ordering::Release);
             app.exit(0);

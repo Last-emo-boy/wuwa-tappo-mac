@@ -7,11 +7,11 @@
 
 **把 Wuwa Tappo 国服和国际服带到 Mac。** 保留各服界面、角色资源和官方服务，使用 Rust + Tauri 重建 macOS 原生后端，不需要 Wine、Windows 或虚拟机。
 
-这是社区维护的**非官方 macOS 适配版**。国服和国际服分别打包，跟随各自的官方资源。主分支源码已对齐两服官方 **1.0.6**。
+这是社区维护的**非官方 macOS 适配版**。国服和国际服分别打包，跟随各自的官方资源。本分支源码已对齐两服官方 **1.0.7**。
 
 ## 下载与使用
 
-- **[1.0.5 预发布](https://github.com/Last-emo-boy/wuwa-tappo-mac/releases/tag/preview-1.0.5-mac.1)**：包含新版登录适配。如果 1.0.3 无法登录，请试用这个版本。
+- **[1.0.6 预发布](https://github.com/Last-emo-boy/wuwa-tappo-mac/releases/tag/preview-1.0.6-mac.1)**：包含新版登录适配。如果 1.0.3 无法登录，请试用这个版本。
 - **[正式版 1.0.3](https://github.com/Last-emo-boy/wuwa-tappo-mac/releases/latest)**：仍是目前的 Latest。
 
 按账号所属地区下载 `.dmg`，把应用拖入「应用程序」后打开。也可下载对应的 `.zip` 解压安装。
@@ -82,7 +82,7 @@ npm run package
 
 ```bash
 export WUWA_REGION=cn
-npm run assets:sync -- --installer "$HOME/Downloads/WuwaTappo-cn_1.0.6_x64-setup.exe"
+npm run assets:sync -- --installer "$HOME/Downloads/WuwaTappo-cn_1.0.7_x64-setup.exe"
 npm run icons
 npm run prepare:frontend
 ```

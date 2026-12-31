@@ -17,6 +17,12 @@ const clickCount = { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEG
 const shortcutBinding = object({ modifiers: { type: 'integer', minimum: 0, maximum: 15 }, key: { type: 'integer', minimum: 0, maximum: 255 } });
 const defaultShortcutActions = ['gameMode', 'switchScreen', 'togglePet'];
 const shortcutSchema = actions => object(Object.fromEntries(actions.map(name => [name, shortcutBinding])));
+const nullableString = { anyOf: [string, { type: 'null' }] };
+const loginDevices = object({
+  devices: { type: 'array', items: object({ deviceId: string, name: string, platform: string, lastActiveAt: { anyOf: [number, { type: 'null' }] } }) },
+  count: number, limit: { anyOf: [number, { type: 'null' }] }, activeDeviceId: string, pendingDeviceId: string,
+  accountSession: optional(boolean), removal: optional(object({ ticket: string, expiresAt: { anyOf: [number, { type: 'null' }] } })),
+});
 function commandContractsFor(clickCacheEnvironment, actions) {
   const shortcutConfig = shortcutSchema(actions);
   const environment = { type: 'string', value: clickCacheEnvironment };
@@ -31,6 +37,9 @@ function commandContractsFor(clickCacheEnvironment, actions) {
     get_boot_diagnostics: { response: object({ system: optional({ type: 'object' }), runtime: optional({ type: 'object' }), cpu: optional({ type: 'object' }), memory: optional({ type: 'object' }), gpus: optional({ type: 'array' }), display_names: optional({ type: 'array' }) }) },
     get_installed_app_locale: { request: object({ domestic: boolean }), response: string },
     get_installer_launch_mode: { response: object({ otaUpdate: boolean }) },
+    get_latest_app_version: { response: nullableString },
+    get_login_device: { response: object({ device_id: string, device_name: string, platform: string }) },
+    get_login_devices_snapshot: { response: { anyOf: [loginDevices, { type: 'null' }] }, notes: 'Only the local login-devices window reads this in-memory snapshot.' },
     get_main_desktop_safe_area: { response: object({ insets, autoHideEdge: { anyOf: [{ type: 'null' }, { type: 'string', enum: ['left', 'top', 'right', 'bottom'] }] }, foregroundFullscreen: boolean, foregroundApplicationFullscreen: boolean }) },
     get_main_taskbar_insets: { response: insets },
     get_maintenance_notice_payload: { response: { anyOf: [{ type: 'null' }, { type: 'object' }] } },
@@ -51,6 +60,7 @@ function commandContractsFor(clickCacheEnvironment, actions) {
     reset_local_data: { request: object({ environment, cuid: string, localCount: clickCount, cumulativeCount: { anyOf: [clickCount, { type: 'null' }] }, failureMessage: string }) },
     run_network_diagnostics: { request: object({ region: string, apiBase: string, assetsHost: { anyOf: [string, { type: 'null' }] }, preRelease: boolean, runId: string }), response: object({ status: string, resource_url: optional(string), resource_source: optional(string) }) },
     load_key_press_count: { request: object({ environment }), response: clickCount },
+    open_login_devices_window: { request: object({ payload: loginDevices }) },
     open_login_window: { request: object({ intent: { type: 'string', default: 'login' }, compact: boolean }) },
     open_maintenance_notice: { request: object({ payload: { anyOf: [{ type: 'null' }, { type: 'object' }] } }) },
     open_panel_window: { request: object({ payload: object({ tab: { anyOf: [{ type: 'null' }, string] } }) }) },
@@ -62,6 +72,9 @@ function commandContractsFor(clickCacheEnvironment, actions) {
     set_elevated_autostart: { request: object({ enabled: boolean }) },
     set_app_shortcuts: { request: object({ config: shortcutConfig }), notes: 'Atomically replace the complete action map and emit app-shortcuts-changed. Reject duplicate or occupied bindings with the exact string duplicate or occupied so the official settings view can explain the failure.' },
     set_shortcut_capture: { request: object({ active: boolean }), notes: 'Suspend shortcut activation while the settings input records a binding; restore normal activation when capture ends or its owning window closes.' },
+    set_latest_app_version: { request: object({ version: nullableString }), response: boolean },
+    set_main_pet_sleeping: { request: object({ sleeping: boolean }) },
+    should_close_panel_on_toggle: { response: boolean },
     set_main_force_cursor_ignore: { request: object({ enabled: boolean }) },
     set_main_hit_region: { request: object({ payload: object({ regions: { type: 'array', items: region }, inputRegions: { type: 'array', items: region }, updateNativeInput: boolean, windowPassthrough: boolean, nativeInput: boolean }) }), notes: 'Regions are webview CSS pixels. memberId is numeric and must retain its type for strict room-member comparisons.' },
     set_main_swallow_mouse: { request: object({ enabled: boolean }) },
@@ -91,6 +104,9 @@ const nativeEventContracts = {
   'deep-link://new-url': { payload: { type: 'array', items: string }, notes: 'Global OAuth expects wuwa-buddy:// callback URLs; preserve URL query parameters for frontend state validation.' },
   'cat-native-network-status-changed': { payload: object({ internetAccess: boolean }) },
   'cat-force-update-lock': { payload: boolean },
+  'cat-device-sleep': { payload: { type: 'undefined' } },
+  'cat-latest-app-version': { payload: nullableString },
+  'login-devices-changed': { payload: { type: 'undefined' }, notes: 'Signal only. The device list is never broadcast.' },
   'cat-login-overlay': { payload: object({ open: boolean }) },
   'dock-open-panel': { payload: string },
   'panel-open-tab': { payload: string },

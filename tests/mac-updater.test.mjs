@@ -14,7 +14,7 @@ const ast = source => parse(source, { sourceType: 'module', ecmaVersion: 'latest
 test('Mac updater startup and host changes never schedule Windows checks', async () => {
   const source = await preparedSource(findSource(value => value.includes('const APP_REGION="' + profile.region + '"')));
   const nodes = ast(source).body;
-  const definitions = ['isAppUpdaterEnabled', 'checkForAppUpdate', 'setUpdaterAssetsHost', 'scheduleSilentAppUpdateCheck'];
+  const definitions = ['isAppUpdaterEnabled', 'canCheckForUpdates', 'checkForAppUpdate', 'setUpdaterAssetsHost', 'scheduleSilentAppUpdateCheck'];
   const functions = definitions.map(name => {
     const node = nodes.find(node => node.type === 'FunctionDeclaration' && node.id.name === name);
     assert.ok(node, name);

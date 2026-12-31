@@ -1,6 +1,6 @@
 [package]
 name = "wuwatappo-mac"
-version = "1.0.6"
+version = "1.0.7"
 edition = "2021"
 rust-version = "1.85"
 
@@ -21,6 +21,7 @@ tauri-plugin-process = "2"
 tauri-plugin-global-shortcut = "=2.4.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+uuid = { version = "1", features = ["v4"] }
 reqwest = { version = "=0.12.28", default-features = false, features = ["blocking", "json", "rustls-tls"] }
 objc2 = "0.6.5"
 objc2-app-kit = "0.3.2"

@@ -70,6 +70,37 @@ test('the prepared login uses the official player query request and displays ser
   assert.match(api.resolveApiErrorMessage({ code: 10024, requestId: 'test-request' }), /10024.*test-request/);
 });
 
+test('both official login paths send the Mac device and enable the device-limit dialog', async () => {
+  const main = await readFile(path.join(root, profile.preparedDir, 'assets', contract.source.main), 'utf8');
+  const nodes = parse(main, { sourceType: 'module', ecmaVersion: 'latest' }).body;
+  const definitions = ['deviceField', 'getLoginDevice', 'Login', 'uidLogin'].map(name => {
+    const node = nodes.find(item => item.type === 'FunctionDeclaration' && item.id.name === name);
+    assert.ok(node, name);
+    return main.slice(node.start, node.end);
+  }).join('\n');
+  const device = { device_id: 'a'.repeat(32), device_name: 'Mac · aaaaaa', platform: 'macOS' };
+  const invoke = async command => {
+    assert.equal(command, 'get_login_device');
+    return device;
+  };
+  const api = vm.runInNewContext(definitions + '\n({ Login, uidLogin })', {
+    isTauri: () => true, invoke, invoke$1: invoke,
+    jsonpClient: { post: (url, body, options) => ({ url, body, options }) },
+  });
+  const domestic = contract.auth.businessLogin.is_domestic;
+  const login = await api.Login('cuid', 'puid', 1, 'user', 'name', 'synthetic', 1, 'player', 'server', domestic);
+  const uid = await api.uidLogin('player', 'synthetic-code');
+  assert.equal(login.url, 'api/auth/login');
+  assert.equal(login.body.is_domestic, domestic);
+  assert.equal(uid.url, 'api/auth/uid-login');
+  for (const { url, body, options } of [login, uid]) {
+    const endpoint = contract.http.endpoints.find(item => item.path === '/' + url);
+    assert.deepEqual(Object.keys(body), endpoint.parameters);
+    for (const [key, value] of Object.entries(device)) assert.equal(body[key], value);
+    assert.equal(options.showLoginDeviceLimit, true);
+  }
+});
+
 test('selected regional network contract matches the locked official frontend', async () => {
   const lock = JSON.parse(await readFile(path.join(root, profile.upstreamLock), 'utf8'));
   assert.equal(contract.region, profile.region);
@@ -79,7 +110,7 @@ test('selected regional network contract matches the locked official frontend', 
   assert.equal(contract.updater.indexPath, `/app/json-host/${profile.updaterHostFile}`);
   const result = await verifySourceContract();
   assert.equal(result.region, profile.region);
-  assert.equal(result.businessEndpoints, 25);
+  assert.equal(result.businessEndpoints, 29);
   assert.equal(result.browserOAuthRequired, profile.region === 'GLOBAL');
   assert.equal(result.tauriHttpPluginUsed, false);
 });

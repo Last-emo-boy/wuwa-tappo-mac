@@ -82,6 +82,16 @@ fn get_current(
     state.take_pending(Region::from_app(window.app_handle()), window.label(), &url)
 }
 
+// Launch Services registers wuwa-buddy from Info.global.plist when the bundle
+// opens. The browser may only be launched after its callback receiver is ready.
+pub fn ensure_login_protocol(app: &tauri::AppHandle) -> Result<(), String> {
+    if Region::from_app(app) == Region::Global && app.try_state::<CallbackState>().is_some() {
+        Ok(())
+    } else {
+        Err("Browser sign-in requires the Global Mac app".into())
+    }
+}
+
 // Tauri events are observable across windows. Broadcast only a neutral signal;
 // the trusted Global main window reads credential-bearing URLs through IPC.
 pub fn plugin() -> TauriPlugin<tauri::Wry, Option<serde_json::Value>> {

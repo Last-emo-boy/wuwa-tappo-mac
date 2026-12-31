@@ -394,6 +394,11 @@ fn redact(message: &str) -> String {
     for key in [
         "access_token",
         "refresh_token",
+        "kick_ticket",
+        "deviceremovalticket",
+        "ticket",
+        "device_id",
+        "deviceid",
         "kuro_infotoken",
         "authorization",
         "password",
@@ -651,6 +656,41 @@ fn run_network_diagnostics(app: &AppHandle, args: &Value) -> Result<Value, Strin
     )
 }
 
+// A random installation ID survives relaunches, account switches and resets.
+// Never send the Mac's serial number, hostname or local account name.
+fn login_device(dir: &Path) -> Result<Value, String> {
+    use std::io::ErrorKind;
+    use uuid::Uuid;
+
+    static DEVICE_LOCK: Mutex<()> = Mutex::new(());
+    let _guard = DEVICE_LOCK.lock().map_err(|_| "Login device lock failed")?;
+    let path = dir.join("login-device-id");
+    let id = match fs::read_to_string(&path) {
+        Ok(saved) => Uuid::parse_str(saved.trim()).map_err(|_| "Invalid login device ID")?,
+        Err(e) if e.kind() == ErrorKind::NotFound => {
+            fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+            let id = Uuid::new_v4();
+            let mut file = fs::File::create_new(path).map_err(|e| e.to_string())?;
+            write!(file, "{}", id.simple()).map_err(|e| e.to_string())?;
+            id
+        }
+        Err(e) => return Err(e.to_string()),
+    };
+    let id = id.simple().to_string();
+    Ok(json!({
+        "device_id": id,
+        "device_name": format!("Mac · {}", &id[..6]),
+        "platform": "macOS",
+    }))
+}
+
+#[tauri::command]
+pub fn get_login_device(window: tauri::WebviewWindow) -> Result<Value, String> {
+    crate::session::require_app_window(&window)?;
+    let dir = window.path().app_config_dir().map_err(|e| e.to_string())?;
+    login_device(&dir)
+}
+
 pub fn dispatch(app: &AppHandle, command: &str, args: &Value) -> Option<Result<Value, String>> {
     let result = match command {
         "get_track_os_info" => {
@@ -703,6 +743,26 @@ mod tests {
     use super::*;
 
     #[test]
+    fn login_device_is_stable_per_installation_and_never_silently_replaced() {
+        let base = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        let cn = base.join("cn");
+        let device = login_device(&cn).unwrap();
+        assert_eq!(device, login_device(&cn).unwrap());
+        assert_ne!(
+            device["device_id"],
+            login_device(&base.join("global")).unwrap()["device_id"]
+        );
+        assert_eq!(device["device_id"].as_str().unwrap().len(), 32);
+        assert!(device["device_name"].as_str().unwrap().chars().count() <= 32);
+        assert_eq!(device["platform"], "macOS");
+        let path = cn.join("login-device-id");
+        fs::write(&path, "corrupt").unwrap();
+        assert!(login_device(&cn).is_err());
+        assert_eq!(fs::read_to_string(path).unwrap(), "corrupt");
+        fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
     fn port_preserves_global_production_frontend_identity() {
         assert_eq!(INTERNAL_TESTING_BUILD, false);
         assert_eq!(DEVTOOLS_HOTKEYS_BUILD, false);
@@ -747,7 +807,7 @@ mod tests {
 
     #[test]
     fn log_redaction_removes_login_material_without_losing_diagnostics() {
-        let input = r#"[AUTH] url=wuwa-buddy://callback?state=secret&code=authorization-code token=abc123 Authorization: Bearer top-secret {"access_token":"json-secret"} code=401 中文"#;
+        let input = r#"[AUTH] url=wuwa-buddy://callback?state=secret&code=authorization-code token=abc123 Authorization: Bearer top-secret {"access_token":"json-secret","kick_ticket":"kick-value","deviceId":"device-value","removal":{"ticket":"ticket-value"}} code=401 中文"#;
         let safe = redact(input);
         for secret in [
             "secret",
@@ -755,6 +815,9 @@ mod tests {
             "abc123",
             "top-secret",
             "json-secret",
+            "kick-value",
+            "ticket-value",
+            "device-value",
         ] {
             assert!(!safe.contains(secret), "{safe}");
         }

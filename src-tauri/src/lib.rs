@@ -239,6 +239,7 @@ fn handle(invoke: Invoke) -> bool {
         return true;
     }
     let handler: fn(Invoke) -> bool = tauri::generate_handler![
+        system::get_login_device,
         storage::load_key_press_count,
         storage::save_key_press_count,
         storage::load_cumulative_click_count,

@@ -70,7 +70,7 @@ function verifyPlayerQuery(main, login, domestic) {
   const program = source => parse(source, { sourceType: 'module', ecmaVersion: 'latest' }).body;
   const mainNodes = program(main);
   const query = mainNodes.find(node => node.type === 'FunctionDeclaration' && node.id.name === 'queryPlayer');
-  const request = query?.body.body[0]?.argument;
+  const request = query?.body.body.find(node => node.type === 'ReturnStatement')?.argument;
   assert.equal(request?.arguments?.[0]?.value, 'api/auth/player/query');
   const parameters = contract.http.endpoints.find(({ path }) => path === '/api/auth/player/query').parameters;
   assert.deepEqual(request.arguments[1]?.properties.map(item => item.key.name), parameters);
@@ -103,7 +103,8 @@ export async function verifySourceContract(assetDirectory = path.join(root, prof
   const observed = [...main.matchAll(/jsonpClient\.(get|post|put|delete)\("([^"\n]+)"/g)]
     .map((match) => `${match[1].toUpperCase()} /${match[2].replace(/^\/+/, '')}`)
     .sort();
-  const expected = contract.http.endpoints.map(({ method, path }) => `${method} ${path}`).sort();
+  const expected = contract.http.endpoints.flatMap(({ method, path, callSites = 1 }) =>
+    Array(callSites).fill(`${method} ${path}`)).sort();
   assert.deepEqual(observed, expected, 'Business endpoint inventory differs from the supplied frontend');
   assert.ok(![main, room, login, loginView].some((source) => source.includes('plugin:http|')), 'Frontend now uses a native HTTP plugin');
   assert.ok(main.includes(`APP_REGION="${contract.region}"`), `Expected the ${contract.region} frontend build`);
@@ -117,7 +118,13 @@ export async function verifySourceContract(assetDirectory = path.join(root, prof
   ]) assert.ok(main.includes(value), `Missing frontend network marker: ${value}`);
   for (const value of contract.auth.secureLocalStorageKeys) assert.ok(login.includes(value), `Missing secure login storage marker: ${value}`);
   verifyPlayerQuery(main, login, contract.auth.mode === 'embedded_dom_sdk');
-  let sdkUrlsAreExplicitHttps = null;
+  verifyDomesticSdkAssetBinding(main, loginView);
+  const scriptIsHttps = main.includes(`isdkSrc="${contract.auth.sdk.scriptUrl}"`);
+  const stylesheetIsHttps = main.includes(`isdkCss="${contract.auth.sdk.stylesheetUrl}"`);
+  assert.ok(scriptIsHttps || main.includes(`isdkSrc="${contract.auth.sdk.sourceScriptUrl}"`), 'Unexpected login SDK script URL');
+  assert.ok(stylesheetIsHttps || main.includes(`isdkCss="${contract.auth.sdk.sourceStylesheetUrl}"`), 'Unexpected login SDK stylesheet URL');
+  const sdkUrlsAreExplicitHttps = scriptIsHttps && stylesheetIsHttps;
+  if (prepared) assert.ok(sdkUrlsAreExplicitHttps, 'SDK assets need explicit HTTPS on the Tauri origin');
   let globalOAuthDelivery = null;
   if (contract.auth.mode === 'embedded_dom_sdk') {
     for (const value of [contract.auth.sdk.initMethod, contract.auth.sdk.openMethod, contract.auth.sdk.successEvent, contract.auth.viewOpenedEvent]) {
@@ -126,12 +133,6 @@ export async function verifySourceContract(assetDirectory = path.join(root, prof
     assert.ok(!login.includes('plugin:deep-link|'), 'Domestic login unexpectedly requires a native OAuth callback');
     assert.ok(/\b[$\w]+\([^;]+,"sdk",[$\w]+,[$\w]+,1\)/.test(login), 'Domestic SDK login must pass source=sdk and is_domestic=1');
     assert.ok(loginView.includes('handleInlandSDKLogin'), 'Login view must bind the domestic SDK callback');
-    verifyDomesticSdkAssetBinding(main, loginView);
-    const scriptIsHttps = main.includes(`isdkSrc="${contract.auth.sdk.scriptUrl}"`);
-    const stylesheetIsHttps = main.includes(`isdkCss="${contract.auth.sdk.stylesheetUrl}"`);
-    assert.ok(scriptIsHttps || main.includes(`isdkSrc="${contract.auth.sdk.sourceScriptUrl}"`), 'Unexpected domestic SDK script URL');
-    assert.ok(stylesheetIsHttps || main.includes(`isdkCss="${contract.auth.sdk.sourceStylesheetUrl}"`), 'Unexpected domestic SDK stylesheet URL');
-    sdkUrlsAreExplicitHttps = scriptIsHttps && stylesheetIsHttps;
   } else {
     assert.equal(contract.auth.mode, 'browser_oauth');
     for (const value of [
@@ -154,7 +155,7 @@ export async function verifySourceContract(assetDirectory = path.join(root, prof
   assert.ok(room.includes('reconnection:!1'), 'Expected frontend-owned reconnection');
   return {
     region: contract.region,
-    businessEndpoints: observed.length,
+    businessEndpoints: new Set(observed).size,
     tauriHttpPluginUsed: false,
     loginMode: contract.auth.mode,
     browserOAuthRequired: contract.auth.browserOAuthRequired,

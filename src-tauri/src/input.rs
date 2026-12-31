@@ -683,6 +683,10 @@ fn dispatch_events(
                 break;
             }
         };
+        // Keep pointer delivery for the sleeping pet's wake and drag controls.
+        if matches!(event, RoutedInput::Key { .. }) && crate::windows::pet_sleeping(&app) {
+            continue;
+        }
         let result = match event {
             RoutedInput::Key { key, pressed } => {
                 app.emit(if pressed { "key-press" } else { "key-release" }, key)
